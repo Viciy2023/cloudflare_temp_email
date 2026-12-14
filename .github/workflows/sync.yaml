@@ -12,7 +12,20 @@ jobs:
     if: ${{ github.event.repository.fork }}
 
     steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+          # 使用带 workflow scope 的 PAT，否则合并包含 workflow 变更的上游提交会被拒绝
+          token: ${{ secrets.SYNC_TOKEN }}
+
       - name: Sync upstream changes
-        run: gh repo sync ${{ github.repository }} --source dreamhunter2333/cloudflare_temp_email --branch main
-        env:
-          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/dreamhunter2333/cloudflare_temp_email.git
+          git fetch upstream main
+          # 用 merge 而不是 gh repo sync：fork 存在自有提交时 fast-forward 会失败
+          git merge upstream/main --no-edit -m "同步上游 main 分支更新"
+          git push origin main
